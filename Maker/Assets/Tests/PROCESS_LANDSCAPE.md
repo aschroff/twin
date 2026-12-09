@@ -262,7 +262,7 @@ listed in `PlayMode/TESTS_OVERVIEW.md`, which stays the technical inventory.
 | Address | Tests |
 |---|---|
 | `P01_manage_twins` | 37 |
-| `P02_mark_up_the_body` | 53 |
+| `P02_mark_up_the_body` | 61 |
 | `P03_organise_into_groups` | 16 |
 | `P04_look_at_the_twin` | 12 |
 | `P05_describe_and_report` | 28 |
@@ -271,9 +271,9 @@ listed in `PlayMode/TESTS_OVERVIEW.md`, which stays the technical inventory.
 | `T00_technical` | 30 |
 | `K01_new_twin_first_parts` | 1 |
 | `K05_report_on_a_version` | 1 |
-| **total** | **258** |
+| **total** | **264** |
 
-By cost: 109 in `EditMode/`, 132 in `PlayMode/NoAPICalls/`, 15 in `PlayMode/APICalls/`. Not
+By cost: 109 in `EditMode/`, 140 in `PlayMode/NoAPICalls/`, 15 in `PlayMode/APICalls/`. Not
 counted: the 15 `[Explicit]` tests described above.
 
 `P04_look_at_the_twin` stood at one test until TWIN-456, went to four with stored views, and is now
@@ -282,10 +282,10 @@ at twelve — the Shape screen brought eight with TWIN-473. `P01_manage_twins` g
 (2) with TWIN-481 and `LanguagePlayModeTests` (5) with TWIN-483,, 8 since TWIN-482).
 `P06_exchange_twins` gained `NewVersionPlayModeTests` (5) with TWIN-491. `P02_mark_up_the_body` gained
 `RegionUiPlayModeTests` (7) with TWIN-477,`TextUiPlayModeTests` (10, three of them `[Ignore]`d) with TWIN-489 and `MarkerPlayModeTests` (6), the first class in
-`EditUITests/`. What has no test at all is K02, K03 and K04.
+`EditUITests/`, and `StickerPlayModeTests` (10) with TWIN-487. What has no test at all is K02, K03 and K04.
 
 **Counted on 6 October 2026** (at `3dfbde0`, TWIN-473), by reflection over both test assemblies —
 the same walk the guard test makes. The five tests of TWIN-469, the two of TWIN-481, the seven of
 TWIN-477 and the five of TWIN-483 were added by hand on 21 October 2026, , the six of
 `MarkerPlayModeTests` on 23 October 2026. **Recounted on 11 November
-2026** (at `4e6395c4`, TWIN-491) from the editor's `list_tests`, leaving out the `[Explicit]` ones. The ten tests of TWIN-489 were added by hand on 11 November 2026; `[Ignore]`d tests are counted.
+2026** (at `4e6395c4`, TWIN-491) from the editor's `list_tests`, leaving out the `[Explicit]` ones. The ten tests of TWIN-489 were added by hand on 11 November 2026; `[Ignore]`d tests are counted. **Recounted on 9 December 2026** (TWIN-487) from `list_tests`, leaving out the 15 `[Explicit]` ones: 109 + 140 + 15 = 264. The ten tests of `StickerPlayModeTests` are in it, and so is the correction of the earlier hand-added figures.
