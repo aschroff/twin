@@ -6,7 +6,6 @@ using NUnit.Framework;
 using PaintCore;
 using PaintIn3D;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 
@@ -26,6 +25,8 @@ namespace NoAPICalls
     public class MarkerPlayModeTests : EditUiTestBase
     {
         private const string MarkerPanel = "Canvas/EditMarker UI/Bottom/Scroll/Panel";
+        private const string MarkerButton = "Marker";
+        private const string MarkerMode = "EditMarker";
         private const int MarkersPerKind = 8;
 
         /// <summary>Largest distance per colour channel between the average of the painted pixels
@@ -73,8 +74,7 @@ namespace NoAPICalls
             var ids = new HashSet<string>();
             foreach (MarkerRow row in rows)
             {
-                yield return ClickButtonByPath($"{MarkerPanel}/{row.Row.name}");
-                AssertOnlyActiveTool(row.Tool);
+                yield return SelectTool(MarkerPanel, row);
 
                 Assert.IsEmpty(row.Name.text, $"'{row.Tool.name}' should carry no name in a blank twin.");
                 Assert.IsTrue(row.Item.persistent, $"The name of '{row.Tool.name}' would not be saved.");
@@ -286,37 +286,20 @@ namespace NoAPICalls
         /// marker panel open.</summary>
         private IEnumerator PrepareToPaint()
         {
-            yield return PrepareToPaintInEditMode();
-            yield return ClickButtonByPath("Canvas/Edit UI/Bottom/Marker/Text Background/Text");
-            yield return WaitForModeActive("EditMarker");
-            yield return new WaitForSeconds(SettleSeconds);
-        }
-
-        /// <summary>Creates a twin through the save screen and leaves the app on it.</summary>
-        private IEnumerator CreateTwin(string twinName)
-        {
-            yield return ClickButtonByName("Save Button");
-            yield return WaitForModeActive("Save");
-            SetInputByName("InputField", twinName);
-            yield return ClickButtonByName("New");
-            yield return WaitForModeActive("Main");
+            yield return LoadLipEdemaTwin();
+            yield return PrepareToPaintWithPanel(MarkerButton, MarkerMode);
         }
 
         /// <summary>From the main screen to the marker panel of the Edit screen.</summary>
         private IEnumerator OpenMarkerPanel()
         {
-            yield return OpenEditScreen();
-            yield return ClickButtonByPath("Canvas/Edit UI/Bottom/Marker/Text Background/Text");
-            yield return WaitForModeActive("EditMarker");
+            yield return OpenToolPanel(MarkerButton, MarkerMode);
         }
 
         /// <summary>From the marker panel back to the main screen.</summary>
         private IEnumerator CloseMarkerPanel()
         {
-            yield return ClickButtonByPath("Canvas/EditMarker UI/Bottom/Buttons/Link");
-            yield return WaitForModeActive("Edit");
-            yield return ClickButtonByPath("Canvas/Edit UI/Top/GameObject/Back Button");
-            yield return WaitForModeActive("Main");
+            yield return CloseToolPanel("EditMarker UI", "Link");
         }
 
         /// <summary>Picks a marker by the name of its tool, the way its row in the panel does.</summary>
@@ -324,8 +307,7 @@ namespace NoAPICalls
         {
             MarkerRow row = MarkerRows().FirstOrDefault(r => r.Tool.name == toolName);
             Assert.IsNotNull(row, $"No marker '{toolName}' in the panel.");
-            yield return ClickButtonByPath($"{MarkerPanel}/{row.Row.name}");
-            AssertOnlyActiveTool(row.Tool);
+            yield return SelectTool(MarkerPanel, row);
         }
 
         /// <summary>Types a name into the row of a marker in the twin that is open, from the main
@@ -353,34 +335,15 @@ namespace NoAPICalls
             Assert.AreEqual(expected, stored ?? "", $"The name stored for the marker in twin {twinName} {when}.");
         }
 
-        /// <summary>Saves, closes and starts the app again on the same data, like a user quitting
-        /// and reopening it.</summary>
-        private IEnumerator RestartApp()
-        {
-            DataPersistenceManager.instance.SaveConfig();
-            yield return SceneManager.LoadSceneAsync("EmptyScene", LoadSceneMode.Single);
-            CwSerialization.HashToModel.Clear();
-            CwSerialization.ModelToHash.Clear();
-            yield return null;
-
-            yield return LoadAppScene();
-            yield return WaitForModeActive("Main");
-            yield return WaitWhileLoading();
-        }
-
         // ------------------------------------------------------------------------------------
         // Marker rows
         // ------------------------------------------------------------------------------------
 
         /// <summary>One row of the marker panel and the tool it switches on.</summary>
-        private class MarkerRow
+        private class MarkerRow : ToolRow
         {
-            public Transform Row;
-            public GameObject Tool;
             public PartManager.Tool Kind;
             public Color Colour;
-            public InputField Name;
-            public Item Item;
         }
 
         /// <summary>The rows of the marker panel, in panel order.</summary>

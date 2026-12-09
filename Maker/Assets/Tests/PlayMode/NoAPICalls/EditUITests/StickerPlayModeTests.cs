@@ -7,7 +7,6 @@ using NUnit.Framework;
 using PaintCore;
 using PaintIn3D;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 
@@ -20,11 +19,13 @@ namespace NoAPICalls
     /// it - which is what makes loading a twin, and importing one, interesting.
     /// </summary>
     [Category(Processes.MarkUpTheBody)]
-    public class StickerPlayModeTests : TwinPaintTestBase
+    public class StickerPlayModeTests : EditUiTestBase
     {
         // both short enough for TwinNameValidator, which allows 11 characters
         const string RedStickerTwin = "RedSticker";
         const string BlueStickerTwin = "BlueSticker";
+        const string StickerButton = "Sticker";
+        const string StickerMode = "EditSticker";
         const string StickerPanel = "Canvas/EditSticker UI/Bottom/Scroll/Panel";
         const string StickerButtons = "Canvas/EditSticker UI/Bottom/Buttons/Sticker";
         const string TurnLeft = "LR/Left Button";
@@ -34,9 +35,6 @@ namespace NoAPICalls
         const string Expand = "Size/Expand Button";
         const string Shrink = "Size/Shrink Button";
         const int SlotCount = 10;
-
-        /// <summary>Time for a replay of the body to reach the texture (see the painting guide).</summary>
-        const float SettleSeconds = 0.5f;
 
         /// <summary>Shrink is 0.6667, not exactly the inverse of 1.5, so a size never comes back
         /// exactly.</summary>
@@ -70,7 +68,7 @@ namespace NoAPICalls
         {
             yield return ResetApp();
             Sticker slot = FindStickerSlot();
-            string slotId = SlotId(slot);
+            string slotId = ItemId(slot);
             int slotHash = SlotHash(slot);
 
             yield return CreateTwin(RedStickerTwin);
@@ -81,15 +79,15 @@ namespace NoAPICalls
             WriteStickerImage(redTwin, slotId, Color.red);
             WriteStickerImage(blueTwin, slotId, Color.blue);
 
-            yield return OpenTwin(redTwin);
+            yield return OpenTwinById(redTwin);
             AssertStickerImage(slot, Color.red, "after opening the twin with the red sticker");
             AssertRegisteredImage(slot, slotHash);
 
-            yield return OpenTwin(blueTwin);
+            yield return OpenTwinById(blueTwin);
             AssertStickerImage(slot, Color.blue, "after opening the twin with the blue sticker");
             AssertRegisteredImage(slot, slotHash);
 
-            yield return OpenTwin(redTwin);
+            yield return OpenTwinById(redTwin);
             AssertStickerImage(slot, Color.red, "after going back to the twin with the red sticker");
             AssertRegisteredImage(slot, slotHash);
         }
@@ -104,17 +102,17 @@ namespace NoAPICalls
 
             yield return CreateTwin(BlueStickerTwin);
             string exportedTwin = DataPersistenceManager.instance.selectedProfileId;
-            WriteStickerImage(exportedTwin, SlotId(slots[0]), Color.blue);
-            WriteStickerImage(exportedTwin, SlotId(slots[1]), Color.green);
+            WriteStickerImage(exportedTwin, ItemId(slots[0]), Color.blue);
+            WriteStickerImage(exportedTwin, ItemId(slots[1]), Color.green);
             string zipFilePath = DataPersistenceManager.instance.ExportConfigZip();
             Assert.IsTrue(File.Exists(zipFilePath), "Setup: the export should have written a zip file.");
 
             // a twin using the same two slots with other images is open when the import arrives
             yield return CreateTwin(RedStickerTwin);
             string openTwin = DataPersistenceManager.instance.selectedProfileId;
-            WriteStickerImage(openTwin, SlotId(slots[0]), Color.red);
-            WriteStickerImage(openTwin, SlotId(slots[1]), Color.yellow);
-            yield return OpenTwin(openTwin);
+            WriteStickerImage(openTwin, ItemId(slots[0]), Color.red);
+            WriteStickerImage(openTwin, ItemId(slots[1]), Color.yellow);
+            yield return OpenTwinById(openTwin);
             AssertStickerImage(slots[0], Color.red, "Setup: the open twin should show its own stickers");
             AssertStickerImage(slots[1], Color.yellow, "Setup: the open twin should show its own stickers");
 
@@ -122,11 +120,11 @@ namespace NoAPICalls
             Assert.AreEqual(exportedTwin + "V01", importedTwin, "The import did not produce a new version.");
             foreach (Sticker slot in slots)
             {
-                Assert.IsTrue(File.Exists(Path.Combine(DataPaths.PersistentDataPath, importedTwin, SlotId(slot) + ".png")),
-                    $"The image of sticker slot {SlotId(slot)} should travel with the twin.");
+                Assert.IsTrue(File.Exists(Path.Combine(DataPaths.PersistentDataPath, importedTwin, ItemId(slot) + ".png")),
+                    $"The image of sticker slot {ItemId(slot)} should travel with the twin.");
             }
 
-            yield return OpenTwin(importedTwin);
+            yield return OpenTwinById(importedTwin);
             AssertStickerImage(slots[0], Color.blue, "after opening the imported twin");
             AssertStickerImage(slots[1], Color.green, "after opening the imported twin");
             AssertRegisteredImage(slots[0], SlotHash(slots[0]));
@@ -161,8 +159,7 @@ namespace NoAPICalls
                 Assert.AreEqual(0f, row.Decal.Angle, $"'{row.Tool.name}' should start unturned.");
                 Assert.AreEqual(DefaultScale, row.Decal.Scale, $"'{row.Tool.name}' should start at its default size.");
 
-                yield return ClickButtonByPath($"{StickerPanel}/{row.Row.name}");
-                AssertOnlyActiveTool(row.Tool);
+                yield return SelectTool(StickerPanel, row);
 
                 Assert.IsEmpty(row.Name.text, $"'{row.Tool.name}' should carry no name in a blank twin.");
                 Assert.IsTrue(row.Item.persistent, $"The name of '{row.Tool.name}' would not be saved.");
@@ -186,7 +183,7 @@ namespace NoAPICalls
             {
                 WriteStickerImage(twin, rows[i].Item.getId(), SlotColours[i]);
             }
-            yield return OpenTwin(twin);
+            yield return OpenTwinById(twin);
             yield return PrepareToPaint();
 
             Color32[] before = BodyPixels();
@@ -236,7 +233,7 @@ namespace NoAPICalls
             string twinB = DataPersistenceManager.instance.selectedProfileId;
             StickerRow first = StickerRows()[0];
 
-            yield return OpenTwin(twinA);
+            yield return OpenTwinById(twinA);
             yield return EnterStickerName(first, "Bruise");
             yield return AssertStickerName(twinB, first, "", "after naming it in the other twin");
             yield return AssertStickerName(twinA, first, "Bruise", "after entering it");
@@ -318,7 +315,7 @@ namespace NoAPICalls
             string twin = DataPersistenceManager.instance.selectedProfileId;
             StickerRow row = StickerRows()[0];
             WriteQuarteredImage(twin, row.Item.getId());
-            yield return OpenTwin(twin);
+            yield return OpenTwinById(twin);
             yield return PrepareToPaint();
             yield return SelectSticker(row);
             PartManager partManager = FindPartManager();
@@ -471,7 +468,7 @@ namespace NoAPICalls
             string twin = DataPersistenceManager.instance.selectedProfileId;
             List<StickerRow> rows = StickerRows();
             WriteQuarteredImage(twin, rows[0].Item.getId());
-            yield return OpenTwin(twin);
+            yield return OpenTwinById(twin);
             yield return PrepareToPaint();
             PartManager partManager = FindPartManager();
             string groupId = partManager.currentGroup.id;
@@ -533,31 +530,9 @@ namespace NoAPICalls
             return picked;
         }
 
-        static string SlotId(Sticker slot)
-        {
-            return slot.GetComponent<Item>().getId();
-        }
-
         static int SlotHash(Sticker slot)
         {
             return slot.GetComponent<Item>().getHash();
-        }
-
-        /// <summary>Loads a twin the way the twin list does.</summary>
-        IEnumerator OpenTwin(string profileId)
-        {
-            DataPersistenceManager.instance.ChangeSelectedProfileId(profileId);
-            yield return null;
-        }
-
-        /// <summary>Creates a twin through the save screen and leaves the app on it.</summary>
-        IEnumerator CreateTwin(string name)
-        {
-            yield return ClickButtonByName("Save Button");
-            yield return WaitForModeActive("Save");
-            SetInputByName("InputField", name);
-            yield return ClickButtonByName("New");
-            yield return WaitForModeActive("Main");
         }
 
         /// <summary>Puts a sticker image of one colour into the directory of a twin, the way
@@ -571,8 +546,14 @@ namespace NoAPICalls
                 pixels[i] = color;
             }
             image.SetPixels(pixels);
-            image.Apply();
+            WriteSlotImage(profileId, slotId, image);
+        }
 
+        /// <summary>Saves an image as the PNG of a sticker slot in the directory of a twin, and
+        /// destroys it.</summary>
+        static void WriteSlotImage(string profileId, string slotId, Texture2D image)
+        {
+            image.Apply();
             string fullPath = Path.Combine(DataPaths.PersistentDataPath, profileId, slotId + ".png");
             Directory.CreateDirectory(Path.GetDirectoryName(fullPath));
             File.WriteAllBytes(fullPath, image.EncodeToPNG());
@@ -622,40 +603,25 @@ namespace NoAPICalls
         /// one, the sticker panel open.</summary>
         IEnumerator PrepareToPaint()
         {
-            yield return ClickButtonByPath("Canvas/Save UI/Top/GameObject/Back Button");
-            yield return WaitForModeActive("Main");
-            yield return ClickButtonByName("Edit Button");
-            yield return WaitForModeActive("Edit");
-            yield return SelectView(BodyView);
-            yield return SelectGroupForPainting(FindPartManager().groups[0]);
-            yield return ClickButtonByPath("Canvas/Edit UI/Bottom/Sticker/Text Background/Text");
-            yield return WaitForModeActive("EditSticker");
-            yield return new WaitForSeconds(SettleSeconds);
+            yield return PrepareToPaintWithPanel(StickerButton, StickerMode);
         }
 
         /// <summary>From the main screen to the sticker panel of the Edit screen.</summary>
         IEnumerator OpenStickerPanel()
         {
-            yield return ClickButtonByName("Edit Button");
-            yield return WaitForModeActive("Edit");
-            yield return ClickButtonByPath("Canvas/Edit UI/Bottom/Sticker/Text Background/Text");
-            yield return WaitForModeActive("EditSticker");
+            yield return OpenToolPanel(StickerButton, StickerMode);
         }
 
         /// <summary>From the sticker panel back to the main screen.</summary>
         IEnumerator CloseStickerPanel()
         {
-            yield return ClickButtonByPath("Canvas/EditSticker UI/Bottom/Buttons/Edit");
-            yield return WaitForModeActive("Edit");
-            yield return ClickButtonByPath("Canvas/Edit UI/Top/GameObject/Back Button");
-            yield return WaitForModeActive("Main");
+            yield return CloseToolPanel("EditSticker UI", "Edit");
         }
 
         /// <summary>Picks a sticker the way its slot in the panel does.</summary>
         IEnumerator SelectSticker(StickerRow row)
         {
-            yield return ClickButtonByPath($"{StickerPanel}/{row.Row.name}");
-            AssertOnlyActiveTool(row.Tool);
+            yield return SelectTool(StickerPanel, row);
         }
 
         /// <summary>Clicks one of the six turn / flip / size buttons of the sticker panel.</summary>
@@ -678,27 +644,12 @@ namespace NoAPICalls
         /// in the twin's file.</summary>
         IEnumerator AssertStickerName(string profileId, StickerRow row, string expected, string when)
         {
-            yield return OpenTwin(profileId);
+            yield return OpenTwinById(profileId);
             Assert.AreEqual(expected, row.Name.text, $"The name shown for the sticker in twin {profileId} {when}.");
 
             ConfigData saved = DataPersistenceManager.instance.GetAllProfilesGameData()[profileId];
             saved.itemTexts.TryGetValue(row.Item.getId(), out string stored);
             Assert.AreEqual(expected, stored ?? "", $"The name stored for the sticker in twin {profileId} {when}.");
-        }
-
-        /// <summary>Saves, closes and starts the app again on the same data, like a user quitting
-        /// and reopening it.</summary>
-        IEnumerator RestartApp()
-        {
-            DataPersistenceManager.instance.SaveConfig();
-            yield return SceneManager.LoadSceneAsync("EmptyScene", LoadSceneMode.Single);
-            CwSerialization.HashToModel.Clear();
-            CwSerialization.ModelToHash.Clear();
-            yield return null;
-
-            yield return LoadAppScene();
-            yield return WaitForModeActive("Main");
-            yield return WaitWhileLoading();
         }
 
         #endregion
@@ -709,14 +660,10 @@ namespace NoAPICalls
         #region Sticker slots
 
         /// <summary>One slot of the sticker panel and the tool it switches on.</summary>
-        class StickerRow
+        class StickerRow : ToolRow
         {
-            public Transform Row;
             public Sticker Slot;
-            public GameObject Tool;
             public CwPaintDecal Decal;
-            public InputField Name;
-            public Item Item;
         }
 
         /// <summary>The slots of the sticker panel, in panel order.</summary>
@@ -748,22 +695,12 @@ namespace NoAPICalls
             return rows;
         }
 
-        void AssertOnlyActiveTool(GameObject tool)
-        {
-            Assert.IsTrue(tool.activeInHierarchy, $"The slot of '{tool.name}' did not switch its tool on.");
-            string[] active = FindGameObjectByPath("Tools").transform.Cast<Transform>()
-                .Where(child => child.gameObject.activeSelf)
-                .Select(child => child.name)
-                .ToArray();
-            CollectionAssert.AreEqual(new[] { tool.name }, active, $"Only '{tool.name}' should be switched on.");
-        }
-
         static void AssertScale(Vector3 expected, CwPaintDecal decal, string message)
         {
             Assert.AreEqual(expected.x, decal.Scale.x, ScaleTolerance, message + " (x)");
             Assert.AreEqual(expected.y, decal.Scale.y, ScaleTolerance, message + " (y)");
             Assert.AreEqual(expected.z, decal.Scale.z, ScaleTolerance, message + " (z)");
-       }
+        }
 
         /// <summary>Puts the four-quarter test image into a sticker slot of a twin, the way picking
         /// an image from the gallery does. Row 0 of a texture is its bottom.</summary>
@@ -782,12 +719,7 @@ namespace NoAPICalls
                 }
             }
             image.SetPixels(pixels);
-            image.Apply();
-
-            string fullPath = Path.Combine(DataPaths.PersistentDataPath, profileId, slotId + ".png");
-            Directory.CreateDirectory(Path.GetDirectoryName(fullPath));
-            File.WriteAllBytes(fullPath, image.EncodeToPNG());
-            Object.DestroyImmediate(image);
+            WriteSlotImage(profileId, slotId, image);
         }
 
         #endregion
