@@ -5,6 +5,8 @@ using NUnit.Framework;
 using PaintCore;
 using PaintIn3D;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace NoAPICalls
 {
@@ -25,15 +27,101 @@ namespace NoAPICalls
             yield return WaitForModeActive("Edit");
         }
 
-        /// <summary>The LipEdema twin on the Edit screen, framed on the body, its first group the
-        /// current one.</summary>
-        protected IEnumerator PrepareToPaintInEditMode()
+        /// <summary>From the twin list with a twin selected: back to the main screen, into the Edit
+        /// screen, the body framed for painting, the first group the current one.</summary>
+        protected IEnumerator FrameBodyForPainting()
         {
-            yield return LoadLipEdemaTwin();
             yield return BackToMain();
             yield return OpenEditScreen();
             yield return SelectView(BodyView);
             yield return SelectGroupForPainting(FindPartManager().groups[0]);
+        }
+
+        /// <summary>From the Edit screen into the panel of a tool.</summary>
+        /// <param name="toolButton">Name of the tool's button in the bottom bar of the Edit screen,
+        /// e.g. "Marker".</param>
+        /// <param name="mode">The interaction mode of the panel, e.g. "EditMarker".</param>
+        protected IEnumerator EnterToolPanel(string toolButton, string mode)
+        {
+            yield return ClickButtonByPath($"Canvas/Edit UI/Bottom/{toolButton}/Text Background/Text");
+            yield return WaitForModeActive(mode);
+        }
+
+        /// <summary>From the main screen into the panel of a tool.</summary>
+        protected IEnumerator OpenToolPanel(string toolButton, string mode)
+        {
+            yield return OpenEditScreen();
+            yield return EnterToolPanel(toolButton, mode);
+        }
+
+        /// <summary>From the panel of a tool back to the main screen.</summary>
+        /// <param name="panelUi">The panel's canvas child, e.g. "EditMarker UI".</param>
+        /// <param name="closeButton">The button in its bottom row that leads back to the Edit
+        /// screen, e.g. "Link" or "Edit".</param>
+        protected IEnumerator CloseToolPanel(string panelUi, string closeButton)
+        {
+            yield return ClickButtonByPath($"Canvas/{panelUi}/Bottom/Buttons/{closeButton}");
+            yield return WaitForModeActive("Edit");
+            yield return ClickButtonByPath("Canvas/Edit UI/Top/GameObject/Back Button");
+            yield return WaitForModeActive("Main");
+        }
+
+        /// <summary>From the twin list with a twin selected: the body framed for painting, the first
+        /// group the current one, the panel of the tool open.</summary>
+        protected IEnumerator PrepareToPaintWithPanel(string toolButton, string mode)
+        {
+            yield return FrameBodyForPainting();
+            yield return EnterToolPanel(toolButton, mode);
+            yield return new WaitForSeconds(SettleSeconds);
+        }
+
+        /// <summary>Creates a twin through the save screen and leaves the app on it. The name has
+        /// to pass TwinNameValidator, which allows at most 11 characters.</summary>
+        protected IEnumerator CreateTwin(string twinName)
+        {
+            yield return ClickButtonByName("Save Button");
+            yield return WaitForModeActive("Save");
+            SetInputByName("InputField", twinName);
+            yield return ClickButtonByName("New");
+            yield return WaitForModeActive("Main");
+        }
+
+        /// <summary>Saves, closes and starts the app again on the same data, like a user quitting
+        /// and reopening it.</summary>
+        protected IEnumerator RestartApp()
+        {
+            DataPersistenceManager.instance.SaveConfig();
+            yield return SceneManager.LoadSceneAsync("EmptyScene", LoadSceneMode.Single);
+            CwSerialization.HashToModel.Clear();
+            CwSerialization.ModelToHash.Clear();
+            yield return null;
+
+            yield return LoadAppScene();
+            yield return WaitForModeActive("Main");
+            yield return WaitWhileLoading();
+        }
+
+        /// <summary>One row of a tool panel and the tool it switches on.</summary>
+        protected class ToolRow
+        {
+            public Transform Row;
+            public GameObject Tool;
+            public InputField Name;
+            public Item Item;
+        }
+
+        /// <summary>Picks a tool the way its row in the panel does, and checks that it is the only
+        /// one switched on.</summary>
+        protected IEnumerator SelectTool(string panel, ToolRow row)
+        {
+            yield return ClickButtonByPath($"{panel}/{row.Row.name}");
+            AssertOnlyActiveTool(row.Tool);
+        }
+
+        /// <summary>The id an item saves its name and image under.</summary>
+        protected static string ItemId(Component item)
+        {
+            return item.GetComponent<Item>().getId();
         }
 
         /// <summary>Moves the camera further away from the body by the given factor, keeping what

@@ -61,6 +61,15 @@ namespace NoAPICalls
             yield return BackToMain();
         }
 
+        /// <summary>Loads a twin the way the versions screen does: by its profile id, without the
+        /// twin list. Reaches versions the list does not show, and leaves the app on the screen it
+        /// was on.</summary>
+        protected IEnumerator OpenTwinById(string profileId)
+        {
+            DataPersistenceManager.instance.ChangeSelectedProfileId(profileId);
+            yield return null;
+        }
+
         /// <summary>Selects a stored view, which frames the body for painting.</summary>
         protected IEnumerator SelectView(string viewName)
         {
